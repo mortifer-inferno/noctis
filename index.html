@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>NOCTIS — Interactive 3D Film</title>
+
+  <!-- =====================================================
+       THREE.JS IMPORT MAP
+  ====================================================== -->
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: #020304;
+    }
+
+    body {
+      color: white;
+      font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+      overflow-x: hidden;
+    }
+
+
+    /* =====================================================
+       CANVAS
+    ====================================================== */
+
+    #webgl {
+      position: fixed;
+      inset: 0;
+
+      width: 100%;
+      height: 100%;
+
+      display: block;
+
+      z-index: 1;
+    }
+
+
+    /* =====================================================
+       FILM VIGNETTE
+    ====================================================== */
+
+    body::before {
+      content: "";
+
+      position: fixed;
+      inset: 0;
+
+      z-index: 20;
+
+      pointer-events: none;
+
+      background:
+        radial-gradient(
+          circle at center,
+          transparent 32%,
+          rgba(0,0,0,.22) 65%,
+          rgba(0,0,0,.7) 100%
+        );
+    }
+
+
+    /* =====================================================
+       FILM GRAIN
+    ====================================================== */
+
+    .noise {
+
+      position: fixed;
+      inset: 0;
+
+      z-index: 30;
+
+      pointer-events: none;
+
+      opacity: .045;
+
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+
+    /* =====================================================
+       UI
+    ====================================================== */
+
+    .ui {
+
+      position: fixed;
+      inset: 0;
+
+      z-index: 10;
+
+      pointer-events: none;
+    }
+
+
+    .brand {
+
+      position: absolute;
+
+      top: 30px;
+      left: 35px;
+
+      font-size: 12px;
+
+      letter-spacing: .35em;
+
+      font-weight: 600;
+    }
+
+
+    .counter {
+
+      position: absolute;
+
+      top: 30px;
+      right: 35px;
+
+      font-size: 10px;
+
+      letter-spacing: .25em;
+
+      opacity: .6;
+    }
+
+
+    /* =====================================================
+       SIDE LINE
+    ====================================================== */
+
+    .line {
+
+      position: absolute;
+
+      left: 35px;
+      top: 50%;
+
+      width: 1px;
+      height: 110px;
+
+      background:
+        rgba(255,255,255,.18);
+    }
+
+
+    .line::after {
+
+      content: "";
+
+      position: absolute;
+
+      left: 0;
+      top: 0;
+
+      width: 1px;
+      height: 32px;
+
+      background: white;
+    }
+
+
+    /* =====================================================
+       CHAPTER
+    ====================================================== */
+
+    .chapter {
+
+      position: absolute;
+
+      left: 35px;
+      bottom: 60px;
+
+      width: min(560px, 70vw);
+    }
+
+
+    .chapter-small {
+
+      font-size: 9px;
+
+      letter-spacing: .42em;
+
+      opacity: .45;
+
+      margin-bottom: 17px;
+    }
+
+
+    .chapter h1 {
+
+      margin: 0;
+
+      font-size:
+        clamp(
+          46px,
+          7vw,
+          105px
+        );
+
+      line-height: .86;
+
+      letter-spacing: -.065em;
+
+      font-weight: 400;
+    }
+
+
+    .chapter p {
+
+      margin-top: 25px;
+
+      max-width: 390px;
+
+      font-size: 11px;
+
+      line-height: 1.8;
+
+      color:
+        rgba(255,255,255,.55);
+    }
+
+
+    /* =====================================================
+       SCROLL LABEL
+    ====================================================== */
+
+    .scroll {
+
+      position: absolute;
+
+      right: 32px;
+      bottom: 38px;
+
+      font-size: 8px;
+
+      letter-spacing: .35em;
+
+      opacity: .45;
+
+      writing-mode: vertical-rl;
+    }
+
+
+    /* =====================================================
+       WORLD LABEL
+    ====================================================== */
+
+    .world-label {
+
+      position: fixed;
+
+      left: 50%;
+      top: 50%;
+
+      transform:
+        translate(-50%, -50%);
+
+      z-index: 5;
+
+      pointer-events: none;
+
+      white-space: nowrap;
+
+      font-size: 8px;
+
+      letter-spacing: .5em;
+
+      opacity: .16;
+    }
+
+
+    /* =====================================================
+       PROGRESS
+    ====================================================== */
+
+    .progress {
+
+      position: fixed;
+
+      left: 0;
+      top: 0;
+
+      width: 100%;
+      height: 2px;
+
+      z-index: 50;
+
+      transform-origin: left;
+
+      transform:
+        scaleX(0);
+
+      background: white;
+    }
+
+
+    /* =====================================================
+       SCROLL SPACE
+    ====================================================== */
+
+    .spacer {
+
+      position: relative;
+
+      z-index: 0;
+
+      height: 900vh;
+
+      pointer-events: none;
+    }
+
+
+    /* =====================================================
+       MOBILE
+    ====================================================== */
+
+    @media(max-width:700px) {
+
+      .brand {
+        left: 20px;
+        top: 22px;
+      }
+
+      .counter {
+        right: 20px;
+        top: 22px;
+      }
+
+      .line {
+        left: 20px;
+      }
+
+      .chapter {
+
+        left: 20px;
+
+        bottom: 45px;
+
+        width: calc(100vw - 40px);
+      }
+
+      .chapter h1 {
+        font-size: 50px;
+      }
+
+      .chapter p {
+        max-width: 320px;
+      }
+
+      .scroll {
+        right: 17px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+
+<body>
+
+
+  <!-- =====================================================
+       THREE.JS CANVAS
+  ====================================================== -->
+
+  <canvas id="webgl"></canvas>
+
+
+  <!-- =====================================================
+       INTERFACE
+  ====================================================== -->
+
+  <div class="ui">
+
+    <div class="brand">
+      NOCTIS
+    </div>
+
+
+    <div class="counter">
+      00 / 04
+    </div>
+
+
+    <div class="line"></div>
+
+
+    <div class="chapter">
+
+      <div
+        class="chapter-small"
+        id="chapterNumber"
+      >
+        PROLOGUE / 00
+      </div>
+
+
+      <h1 id="chapterTitle">
+        ENTER<br>
+        THE VOID.
+      </h1>
+
+
+      <p id="chapterDescription">
+        Scroll to descend through a synthetic world
+        built from light, memory and impossible
+        architecture.
+      </p>
+
+    </div>
+
+
+    <div class="scroll">
+      SCROLL TO DESCEND
+    </div>
+
+
+    <div class="world-label">
+      YOU ARE INSIDE THE IMAGE
+    </div>
+
+  </div>
+
+
+  <!-- =====================================================
+       PROGRESS BAR
+  ====================================================== -->
+
+  <div
+    class="progress"
+    id="progress"
+  ></div>
+
+
+  <!-- =====================================================
+       FILM GRAIN
+  ====================================================== -->
+
+  <div class="noise"></div>
+
+
+  <!-- =====================================================
+       SCROLL SPACE
+  ====================================================== -->
+
+  <div class="spacer"></div>
+
+
+  <!-- =====================================================
+       THREE.JS
+  ====================================================== -->
+
+  <script type="module">
+
+    import * as THREE from "three";
+
+
+    import {
+      EffectComposer
+    } from
+      "three/addons/postprocessing/EffectComposer.js";
+
+
+    import {
+      RenderPass
+    } from
+      "three/addons/postprocessing/RenderPass.js";
+
+
+    import {
+      UnrealBloomPass
+    } from
+      "three/addons/postprocessing/UnrealBloomPass.js";
+
+
+    /* =====================================================
+       IMAGE ASSETS
+    ====================================================== */
+
+    const HERO =
+      "https://gen.krea.ai/images/provenance/ac9de7cb-f984-4834-a921-d87ed290126a/0-d02562ab4646.png";
+
+
+    const OBSERVATORY =
+      "https://gen.krea.ai/images/provenance/e7fe1ff9-9807-4ed2-adda-069ff5abf327/0-22beb9f6469b.png";
+
+
+    const ARCHIVE =
+      "https://gen.krea.ai/images/provenance/d8b34ad6-c129-4af1-81de-9bb456c589b0/0-c93693234aa0.png";
+
+
+    /* =====================================================
+       SCENE
+    ====================================================== */
+
+    const scene =
+      new THREE.Scene();
+
+
+    scene.background =
+      new THREE.Color(
+        0x020304
+      );
+
+
+    scene.fog =
+      new THREE.FogExp2(
+        0x030405,
+        .017
+      );
+
+
+    /* =====================================================
+       CAMERA
+    ====================================================== */
+
+    const camera =
+      new THREE.PerspectiveCamera(
+        48,
+        window.innerWidth /
+        window.innerHeight,
+        .1,
+        500
+      );
+
+
+    camera.position.set(
+      0,
+      1.5,
+      18
+    );
+
+
+    /* =====================================================
+       RENDERER
+    ====================================================== */
+
+    const renderer =
+      new THREE.WebGLRenderer({
+        canvas:
+          document.querySelector("#webgl"),
+
+        antialias: true,
+
+        alpha: false,
+
+        powerPreference:
+          "high-performance"
+      });
+
+
+    renderer.setPixelRatio(
+      Math.min(
+        window.devicePixelRatio,
+        2
+      )
+    );
+
+
+    renderer.setSize(
+      window.innerWidth,
+      window.innerHeight
+    );
+
+
+    renderer.outputColorSpace =
+      THREE.SRGBColorSpace;
+
+
+    renderer.toneMapping =
+      THREE.ACESFilmicToneMapping;
+
+
+    renderer.toneMappingExposure =
+      1.15;
+
+
+    /* =====================================================
+       POST PROCESSING
+    ====================================================== */
+
+    const composer =
+      new EffectComposer(
+        renderer
+      );
+
+
+    const renderPass =
+      new RenderPass(
+        scene,
+        camera
+      );
+
+
+    composer.addPass(
+      renderPass
+    );
+
+
+    const bloom =
+      new UnrealBloomPass(
+        new THREE.Vector2(
+          window.innerWidth,
+          window.innerHeight
+        ),
+
+        1.15,
+
+        .65,
+
+        .2
+      );
+
+
+    composer.addPass(
+      bloom
+    );
+
+
+    /* =====================================================
+       LIGHTING
+    ====================================================== */
+
+    const ambient =
+      new THREE.AmbientLight(
+        0xffffff,
+        .15
+      );
+
+
+    scene.add(
+      ambient
+    );
+
+
+    const pointLight =
+      new THREE.PointLight(
+        0x9ad9ff,
+        12,
+        100
+      );
+
+
+    pointLight.position.set(
+      0,
+      5,
+      5
+    );
+
+
+    scene.add(
+      pointLight
+    );
+
+
+    /* =====================================================
+       TEXTURES
+    ====================================================== */
+
+    const loader =
+      new THREE.TextureLoader();
+
+
+    const heroTexture =
+      loader.load(
+        HERO
+      );
+
+
+    const observatoryTexture =
+      loader.load(
+        OBSERVATORY
+      );
+
+
+    const archiveTexture =
+      loader.load(
+        ARCHIVE
+      );
+
+
+    heroTexture.colorSpace =
+      THREE.SRGBColorSpace;
+
+
+    observatoryTexture.colorSpace =
+      THREE.SRGBColorSpace;
+
+
+    archiveTexture.colorSpace =
+      THREE.SRGBColorSpace;
+
+
+    /* =====================================================
+       IMAGE PLANES
+    ====================================================== */
+
+    function createImagePlane(
+      texture,
+      width,
+      height,
+      z
+    ){
+
+      const geometry =
+        new THREE.PlaneGeometry(
+          width,
+          height,
+          32,
+          32
+        );
+
+
+      const material =
+        new THREE.MeshStandardMaterial({
+
+          map: texture,
+
+          transparent: true,
+
+          side:
+            THREE.DoubleSide,
+
+          roughness: .75,
+
+          metalness: .05
+        });
+
+
+      const mesh =
+        new THREE.Mesh(
+          geometry,
+          material
+        );
+
+
+      mesh.position.z =
+        z;
+
+
+      scene.add(
+        mesh
+      );
+
+
+      return mesh;
+    }
+
+
+    const portal1 =
+      createImagePlane(
+        heroTexture,
+        25,
+        14,
+        1
+      );
+
+
+    const portal2 =
+      createImagePlane(
+        observatoryTexture,
+        22,
+        12.5,
+        -27
+      );
+
+
+    const portal3 =
+      createImagePlane(
+        archiveTexture,
+        22,
+        12.5,
+        -58
+      );
+
+
+    /* =====================================================
+       PORTAL FRAMES
+    ====================================================== */
+
+    function createFrame(
+      width,
+      height,
+      z
+    ){
+
+      const group =
+        new THREE.Group();
+
+
+      const material =
+        new THREE.LineBasicMaterial({
+
+          color:
+            0x9bdcff,
+
+          transparent: true,
+
+          opacity: .45
+        });
+
+
+      const points = [
+
+        new THREE.Vector3(
+          -width/2,
+          -height/2,
+          0
+        ),
+
+        new THREE.Vector3(
+          width/2,
+          -height/2,
+          0
+        ),
+
+        new THREE.Vector3(
+          width/2,
+          height/2,
+          0
+        ),
+
+        new THREE.Vector3(
+          -width/2,
+          height/2,
+          0
+        ),
+
+        new THREE.Vector3(
+          -width/2,
+          -height/2,
+          0
+        )
+
+      ];
+
+
+      const geometry =
+        new THREE.BufferGeometry()
+          .setFromPoints(
+            points
+          );
+
+
+      const line =
+        new THREE.Line(
+          geometry,
+          material
+        );
+
+
+      group.add(
+        line
+      );
+
+
+      group.position.z =
+        z;
+
+
+      scene.add(
+        group
+      );
+
+
+      return group;
+    }
+
+
+    const frame1 =
+      createFrame(
+        25,
+        14,
+        1
+      );
+
+
+    const frame2 =
+      createFrame(
+        22,
+        12.5,
+        -27
+      );
+
+
+    const frame3 =
+      createFrame(
+        22,
+        12.5,
+        -58
+      );
+
+
+    /* =====================================================
+       RINGS
+    ====================================================== */
+
+    const rings = [];
+
+
+    for(
+      let i = 0;
+      i < 35;
+      i++
+    ){
+
+      const geometry =
+        new THREE.TorusGeometry(
+          8 + i * .15,
+          .018,
+          8,
+          100
+        );
+
+
+      const material =
+        new THREE.MeshBasicMaterial({
+
+          color:
+            i % 2 === 0
+              ? 0x7fd8ff
+              : 0xffffff,
+
+          transparent: true,
+
+          opacity: .12
+        });
+
+
+      const ring =
+        new THREE.Mesh(
+          geometry,
+          material
+        );
+
+
+      ring.position.z =
+        -i * 4;
+
+
+      ring.rotation.x =
+        Math.PI / 2;
+
+
+      scene.add(
+        ring
+      );
+
+
+      rings.push(
+        ring
+      );
+    }
+
+
+    /* =====================================================
+       PROCEDURAL CITY
+    ====================================================== */
+
+    const architecture =
+      new THREE.Group();
+
+
+    scene.add(
+      architecture
+    );
+
+
+    for(
+      let i = 0;
+      i < 150;
+      i++
+    ){
+
+      const height =
+        Math.random() * 8 + 1;
+
+
+      const width =
+        Math.random() * 1.5 + .2;
+
+
+      const depth =
+        Math.random() * 1.5 + .2;
+
+
+      const geometry =
+        new THREE.BoxGeometry(
+          width,
+          height,
+          depth
+        );
+
+
+      const material =
+        new THREE.MeshStandardMaterial({
+
+          color:
+            new THREE.Color(
+              .02 +
+              Math.random()*.04,
+
+              .04 +
+              Math.random()*.04,
+
+              .05 +
+              Math.random()*.06
+            ),
+
+          roughness: .8,
+
+          metalness: .2
+        });
+
+
+      const building =
+        new THREE.Mesh(
+          geometry,
+          material
+        );
+
+
+      building.position.x =
+        (Math.random()-.5)*35;
+
+
+      building.position.y =
+        height/2 - 5;
+
+
+      building.position.z =
+        -Math.random()*100;
+
+
+      architecture.add(
+        building
+      );
+    }
+
+
+    /* =====================================================
+       PARTICLES
+    ====================================================== */
+
+    const particleCount =
+      6500;
+
+
+    const positions =
+      new Float32Array(
+        particleCount * 3
+      );
+
+
+    for(
+      let i = 0;
+      i < particleCount;
+      i++
+    ){
+
+      const index =
+        i * 3;
+
+
+      positions[index] =
+        (Math.random()-.5)*80;
+
+
+      positions[index+1] =
+        (Math.random()-.5)*50;
+
+
+      positions[index+2] =
+        -Math.random()*130;
+    }
+
+
+    const particleGeometry =
+      new THREE.BufferGeometry();
+
+
+    particleGeometry.setAttribute(
+      "position",
+
+      new THREE.BufferAttribute(
+        positions,
+        3
+      )
+    );
+
+
+    const particleMaterial =
+      new THREE.PointsMaterial({
+
+        color:
+          0xb9e9ff,
+
+        size:
+          .035,
+
+        transparent:
+          true,
+
+        opacity:
+          .7,
+
+        depthWrite:
+          false
+      });
+
+
+    const particles =
+      new THREE.Points(
+        particleGeometry,
+        particleMaterial
+      );
+
+
+    scene.add(
+      particles
+    );
+
+
+    /* =====================================================
+       FLOATING LIGHTS
+    ====================================================== */
+
+    const floatingLights = [];
+
+
+    for(
+      let i = 0;
+      i < 80;
+      i++
+    ){
+
+      const light =
+        new THREE.PointLight(
+          0x70cfff,
+          Math.random()*1.5,
+          7
+        );
+
+
+      light.position.set(
+
+        (Math.random()-.5)*35,
+
+        (Math.random()-.5)*20,
+
+        -Math.random()*100
+
+      );
+
+
+      scene.add(
+        light
+      );
+
+
+      floatingLights.push(
+        light
+      );
+    }
+
+
+    /* =====================================================
+       SCROLL
+    ====================================================== */
+
+    let targetScroll = 0;
+
+    let smoothScroll = 0;
+
+
+    function updateScroll(){
+
+      const maxScroll =
+        document.body.scrollHeight -
+        window.innerHeight;
+
+
+      if(maxScroll <= 0){
+
+        targetScroll = 0;
+
+        return;
+      }
+
+
+      targetScroll =
+        window.scrollY /
+        maxScroll;
+    }
+
+
+    window.addEventListener(
+      "scroll",
+      updateScroll,
+      {
+        passive: true
+      }
+    );
+
+
+    updateScroll();
+
+
+    /* =====================================================
+       CHAPTER DATA
+    ====================================================== */
+
+    const chapters = [
+
+      {
+        small:
+          "PROLOGUE / 00",
+
+        title:
+          "ENTER<br>THE VOID.",
+
+        desc:
+          "Scroll to descend through a synthetic world built from light, memory and impossible architecture."
+      },
+
+
+      {
+        small:
+          "CHAPTER I / 01",
+
+        title:
+          "THE CITY<br>BREATHES.",
+
+        desc:
+          "Buildings become organisms. Light travels through the skyline like a pulse."
+      },
+
+
+      {
+        small:
+          "CHAPTER II / 02",
+
+        title:
+          "DESCEND<br>FURTHER.",
+
+        desc:
+          "The surface disappears. Architecture bends around you as the camera falls into the machine."
+      },
+
+
+      {
+        small:
+          "CHAPTER III / 03",
+
+        title:
+          "MEMORY<br>FLOATS.",
+
+        desc:
+          "An impossible archive emerges from the darkness. Every image is another fragment of the world."
+      },
+
+
+      {
+        small:
+          "EPILOGUE / 04",
+
+        title:
+          "LOOK<br>BACK.",
+
+        desc:
+          "You have reached the end. Or perhaps the beginning."
+      }
+
+    ];
+
+
+    const chapterNumber =
+      document.querySelector(
+        "#chapterNumber"
+      );
+
+
+    const chapterTitle =
+      document.querySelector(
+        "#chapterTitle"
+      );
+
+
+    const chapterDescription =
+      document.querySelector(
+        "#chapterDescription"
+      );
+
+
+    const counter =
+      document.querySelector(
+        ".counter"
+      );
+
+
+    let currentChapter = -1;
+
+
+    function updateChapter(
+      scroll
+    ){
+
+      let index =
+        Math.floor(
+          scroll *
+          chapters.length
+        );
+
+
+      index =
+        Math.min(
+          chapters.length - 1,
+          index
+        );
+
+
+      if(
+        index ===
+        currentChapter
+      ){
+        return;
+      }
+
+
+      currentChapter =
+        index;
+
+
+      const chapter =
+        chapters[index];
+
+
+      chapterNumber.innerHTML =
+        chapter.small;
+
+
+      chapterTitle.innerHTML =
+        chapter.title;
+
+
+      chapterDescription.innerHTML =
+        chapter.desc;
+
+
+      counter.textContent =
+        String(index)
+          .padStart(2,"0")
+        +
+        " / 04";
+    }
+
+
+    /* =====================================================
+       MOUSE
+    ====================================================== */
+
+    let mouseX = 0;
+
+    let mouseY = 0;
+
+    let targetMouseX = 0;
+
+    let targetMouseY = 0;
+
+
+    window.addEventListener(
+      "pointermove",
+      event => {
+
+        targetMouseX =
+          event.clientX /
+          window.innerWidth -
+          .5;
+
+
+        targetMouseY =
+          event.clientY /
+          window.innerHeight -
+          .5;
+
+      }
+    );
+
+
+    /* =====================================================
+       CLOCK
+    ====================================================== */
+
+    const clock =
+      new THREE.Clock();
+
+
+    /* =====================================================
+       ANIMATION
+    ====================================================== */
+
+    function animate(){
+
+      requestAnimationFrame(
+        animate
+      );
+
+
+      const time =
+        clock.getElapsedTime();
+
+
+      /* -------------------------------------------------
+         SMOOTH SCROLL
+      -------------------------------------------------- */
+
+      smoothScroll +=
+        (
+          targetScroll -
+          smoothScroll
+        ) * .075;
+
+
+      const s =
+        smoothScroll;
+
+
+      /* -------------------------------------------------
+         SMOOTH MOUSE
+      -------------------------------------------------- */
+
+      mouseX +=
+        (
+          targetMouseX -
+          mouseX
+        ) * .04;
+
+
+      mouseY +=
+        (
+          targetMouseY -
+          mouseY
+        ) * .04;
+
+
+      /* =================================================
+         CAMERA
+      ================================================= */
+
+      camera.position.z =
+        18 -
+        s * 112;
+
+
+      camera.position.x =
+
+        Math.sin(
+          s *
+          Math.PI *
+          2.2
+        ) * 2.6
+
+        +
+
+        Math.sin(
+          s * 11
+        ) * .35
+
+        +
+
+        mouseX * 1.4;
+
+
+      camera.position.y =
+
+        1.8
+
+        +
+
+        Math.sin(
+          s *
+          Math.PI *
+          3
+        ) * 1.7
+
+        -
+
+        mouseY * 1.2;
+
+
+      camera.rotation.y =
+
+        Math.sin(
+          s *
+          Math.PI *
+          2
+        ) * .035
+
+        +
+
+        mouseX * .035;
+
+
+      camera.rotation.x =
+
+        Math.sin(
+          s *
+          Math.PI *
+          4
+        ) * .025
+
+        +
+
+        mouseY * .025;
+
+
+      /* =================================================
+         FIRST PORTAL
+      ================================================= */
+
+      portal1.position.y =
+        Math.sin(
+          s * 4
+        ) * 1.5;
+
+
+      portal1.rotation.y =
+        s * .45;
+
+
+      portal1.rotation.x =
+        Math.sin(
+          time * .4
+        ) * .015;
+
+
+      frame1.position.y =
+        portal1.position.y;
+
+
+      frame1.rotation.copy(
+        portal1.rotation
+      );
+
+
+      /* =================================================
+         SECOND PORTAL
+      ================================================= */
+
+      portal2.position.x =
+        Math.sin(
+          s * 5
+        ) * 2;
+
+
+      portal2.rotation.y =
+        -.35 +
+        s * .7;
+
+
+      portal2.rotation.z =
+        Math.sin(
+          s * 7
+        ) * .05;
+
+
+      frame2.position.x =
+        portal2.position.x;
+
+
+      frame2.rotation.copy(
+        portal2.rotation
+      );
+
+
+      /* =================================================
+         THIRD PORTAL
+      ================================================= */
+
+      portal3.position.x =
+        Math.cos(
+          s * 4
+        ) * 2.4;
+
+
+      portal3.rotation.y =
+        .3 -
+        s * .8;
+
+
+      portal3.rotation.x =
+        Math.sin(
+          s * 5
+        ) * .06;
+
+
+      frame3.position.x =
+        portal3.position.x;
+
+
+      frame3.rotation.copy(
+        portal3.rotation
+      );
+
+
+      /* =================================================
+         RINGS
+      ================================================= */
+
+      rings.forEach(
+        (
+          ring,
+          index
+        ) => {
+
+          ring.rotation.z =
+
+            time *
+            (
+              .08 +
+              index*.002
+            )
+
+            +
+
+            s *
+            index *
+            .05;
+
+
+          ring.rotation.x =
+
+            Math.PI / 2
+
+            +
+
+            Math.sin(
+              time*.2 +
+              index
+            ) * .04;
+
+
+          ring.scale.setScalar(
+
+            1 +
+
+            Math.sin(
+              time*.5 +
+              index
+            ) * .025
+
+          );
+
+
+          ring.material.opacity =
+
+            .08 +
+
+            Math.sin(
+              time*1.2 +
+              index
+            ) * .035;
+
+        }
+      );
+
+
+      /* =================================================
+         CITY
+      ================================================= */
+
+      architecture.rotation.y =
+
+        Math.sin(
+          s *
+          Math.PI *
+          2
+        ) * .35;
+
+
+      architecture.rotation.z =
+
+        Math.sin(
+          s *
+          Math.PI *
+          4
+        ) * .035;
+
+
+      architecture.scale.z =
+
+        1 +
+
+        Math.sin(
+          s *
+          Math.PI *
+          4
+        ) * .15;
+
+
+      /* =================================================
+         PARTICLES
+      ================================================= */
+
+      particles.rotation.y =
+        time * .008;
+
+
+      particles.rotation.x =
+        Math.sin(
+          time*.1
+        ) * .02;
+
+
+      particles.position.z =
+        s * 4;
+
+
+      /* =================================================
+         FLOATING LIGHTS
+      ================================================= */
+
+      floatingLights.forEach(
+        (
+          light,
+          index
+        ) => {
+
+          light.intensity =
+
+            .5 +
+
+            Math.sin(
+              time*2 +
+              index
+            ) * .5;
+
+
+          light.position.x +=
+
+            Math.sin(
+              time*.3 +
+              index
+            ) * .002;
+
+        }
+      );
+
+
+      /* =================================================
+         MAIN LIGHT
+      ================================================= */
+
+      pointLight.position.x =
+        Math.sin(
+          time*.4
+        ) * 8;
+
+
+      pointLight.position.y =
+        4 +
+
+        Math.cos(
+          time*.6
+        ) * 3;
+
+
+      pointLight.position.z =
+        camera.position.z + 5;
+
+
+      /* =================================================
+         BLOOM
+      ================================================= */
+
+      bloom.strength =
+
+        1.05 +
+
+        Math.sin(
+          s *
+          Math.PI *
+          6
+        ) * .3;
+
+
+      /* =================================================
+         UI
+      ================================================= */
+
+      updateChapter(
+        s
+      );
+
+
+      document.querySelector(
+        "#progress"
+      ).style.transform =
+        `scaleX(${s})`;
+
+
+      /* =================================================
+         RENDER
+      ================================================= */
+
+      composer.render();
+
+    }
+
+
+    /* =====================================================
+       START
+    ====================================================== */
+
+    animate();
+
+
+    /* =====================================================
+       RESIZE
+    ====================================================== */
+
+    window.addEventListener(
+      "resize",
+      () => {
+
+        camera.aspect =
+          window.innerWidth /
+          window.innerHeight;
+
+
+        camera.updateProjectionMatrix();
+
+
+        renderer.setSize(
+          window.innerWidth,
+          window.innerHeight
+        );
+
+
+        composer.setSize(
+          window.innerWidth,
+          window.innerHeight
+        );
+
+      }
+    );
+
+  </script>
+
+</body>
+</html>
